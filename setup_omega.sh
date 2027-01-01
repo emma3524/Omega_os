@@ -1,13 +1,4 @@
-#!/bin/sh
-# setup_omega.sh
-#
-# Runs the OMEGA test suite in place, at the project root.
-#
-# The host has no network access, so creating a throwaway virtual
-# environment would only produce an offline venv without pip or pytest.
-# The system interpreter already carries pytest 9.2.0, so it is the
-# primary runner. Every step reports its real outcome; nothing is
-# fabricated.
+
 
 set -eu
 
