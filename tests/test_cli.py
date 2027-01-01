@@ -1,4 +1,4 @@
-"""Integration tests for the CLI dispatch framework (real executions)."""
+
 
 from __future__ import annotations
 
