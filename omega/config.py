@@ -1,10 +1,3 @@
-"""Validated configuration loading for every OMEGA subsystem.
-
-Configuration merges, in increasing precedence: built-in defaults, a JSON
-file (``omega.json`` or a path given with ``--config``), then ``OMEGA_*``
-environment variables. Unknown keys and out-of-range values are rejected
-with actionable messages instead of being silently ignored.
-"""
 
 from __future__ import annotations
 
@@ -73,7 +66,6 @@ class OmegaConfig:
         self.cluster_port = cluster_port
         self.seed = seed
 
-    # -- validation -----------------------------------------------------
     @staticmethod
     def _validate(**values: Any) -> None:
         if values["log_level"] not in _LOG_LEVELS:
