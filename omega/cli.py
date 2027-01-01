@@ -1,9 +1,4 @@
-"""Registry-driven command-line interface for OMEGA.
 
-Implemented commands perform real work. Commands for subsystems that later
-phases will build are registered with their planned phase; invoking one
-exits with code 3 and an explicit message rather than fabricated output.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +27,6 @@ ExitCode = int
 
 @dataclass(frozen=True, slots=True)
 class CommandSpec:
-    """A CLI command: either implemented or explicitly planned."""
 
     name: str
     help_text: str
@@ -59,9 +53,6 @@ def planned(name: str, help_text: str, phase: int) -> None:
     _COMMANDS[name] = CommandSpec(name, help_text, phase, None)
 
 
-# ---------------------------------------------------------------------------
-# Implemented commands (Phase 1)
-# ---------------------------------------------------------------------------
 
 
 @command("version", "Print OMEGA version and interpreter information.", 1)
@@ -152,9 +143,6 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# Planned commands (later phases). Kept honest: exit code 3.
-# ---------------------------------------------------------------------------
 planned("compile", "Compile an OMEGA-Lang source file to bytecode.", 2)
 planned("run", "Compile and execute an OMEGA-Lang source file on the OMEGA VM.", 3)
 planned("debug", "Run a program under execution tracing.", 3)
@@ -169,9 +157,6 @@ planned("verify", "Check supported correctness properties of a program.", 9)
 planned("benchmark", "Run the OMEGA benchmark suite.", 10)
 
 
-# ---------------------------------------------------------------------------
-# Dispatch machinery
-# ---------------------------------------------------------------------------
 def _load_config(args: argparse.Namespace) -> OmegaConfig:
     return OmegaConfig.load(getattr(args, "config", None))
 
