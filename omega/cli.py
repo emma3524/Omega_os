@@ -8,6 +8,7 @@ import platform
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import omega
 from omega.config import ConfigError, OmegaConfig
@@ -20,6 +21,8 @@ from omega.core.diagnostics import (
 )
 from omega.core.logging import configure_logging, get_logger, reset_logging
 from omega.core.properties import check_property
+from omega.lang import analyse, parse
+from omega.lang.syntax import BinaryExpr, walk
 
 Handler = Callable[[argparse.Namespace], int]
 ExitCode = int
@@ -53,8 +56,6 @@ def planned(name: str, help_text: str, phase: int) -> None:
     _COMMANDS[name] = CommandSpec(name, help_text, phase, None)
 
 
-
-
 @command("version", "Print OMEGA version and interpreter information.", 1)
 def cmd_version(args: argparse.Namespace) -> int:
     print(f"omega {omega.VERSION} (phase {omega.PHASE})")
@@ -83,7 +84,7 @@ def _selfcheck_checks(seed: int) -> list[tuple[str, Callable[[], str]]]:
         collector = DiagnosticCollector(max_errors=2, fail_fast=False)
         location = SourceLocation(filename="sample.om")
         collector.emit("OME0001", "first", location=location)
-        collector.emit("OME0001", "first", location=location)  # duplicate is suppressed
+        collector.emit("OME0001", "first", location=location)
         assert len(collector.diagnostics) == 1
         assert collector.has_errors()
         return "collector deduplicates identical diagnostics"
@@ -105,16 +106,36 @@ def _selfcheck_checks(seed: int) -> list[tuple[str, Callable[[], str]]]:
             raise AssertionError(report.render())
         return f"property harness passes (seed {report.seed})"
 
+    def check_frontend() -> str:
+        source = (
+            "func main() {\n"
+            "    let answer = 6 * 7;\n"
+            "    var report: string = \"ok\";\n"
+            "    if answer > 40 {\n"
+            "        report = \"big\";\n"
+            "    }\n"
+            "}\n"
+        )
+        collector = DiagnosticCollector()
+        result = parse(source, filename="selfcheck.om", collector=collector)
+        analysis, _ = analyse(result.program, collector)
+        assert not collector.has_errors(), collector.report()
+        assert analysis.type_of(
+            next(node for node in walk(result.program) if isinstance(node, BinaryExpr))
+        ).name == "int"
+        return "front end parses and type-checks the sample program"
+
     return [
         ("version", check_version),
         ("diagnostics", check_diagnostics),
         ("collector", check_collector),
         ("config", check_config),
         ("properties", lambda: check_properties()),
+        ("frontend", check_frontend),
     ]
 
 
-@command("selfcheck", "Run built-in sanity checks of the foundation layer.", 1)
+@command("selfcheck", "Run built-in sanity checks of the foundation and front end.", 1)
 def cmd_selfcheck(args: argparse.Namespace) -> int:
     results: list[dict[str, str]] = []
     all_ok = True
@@ -122,7 +143,7 @@ def cmd_selfcheck(args: argparse.Namespace) -> int:
         try:
             detail = check()
             results.append({"check": name, "status": "ok", "detail": detail})
-        except Exception as exc:  # noqa: BLE001 - selfcheck must report, not crash
+        except Exception as exc:  # noqa: BLE001
             all_ok = False
             results.append(
                 {"check": name, "status": "failed", "detail": f"{type(exc).__name__}: {exc}"}
@@ -143,15 +164,41 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
-planned("compile", "Compile an OMEGA-Lang source file to bytecode.", 2)
+@command(
+    "compile",
+    "Run the OMEGA-Lang front end (lexing, parsing, semantic analysis) on a source file.",
+    2,
+)
+def cmd_compile(args: argparse.Namespace) -> int:
+    if args.source is None:
+        print("omega: compile requires a source file", file=sys.stderr)
+        return 2
+    path = Path(args.source)
+    source = path.read_text(encoding="utf-8")
+    collector = DiagnosticCollector()
+    result = parse(source, filename=str(path), collector=collector)
+    analysis, _ = analyse(result.program, collector)
+    if collector.has_errors():
+        print(collector.report(), file=sys.stderr)
+        return 1
+    if collector.diagnostics:
+        print(collector.report(), file=sys.stderr)
+    print(
+        f"{path}: front end ok ({len(result.program.functions)} function(s), "
+        f"{result.program.count_statements()} statement(s), "
+        f"{len(analysis.expression_types)} typed expression(s))"
+    )
+    return 0
+
+
 planned("run", "Compile and execute an OMEGA-Lang source file on the OMEGA VM.", 3)
 planned("debug", "Run a program under execution tracing.", 3)
 planned("inspect", "Disassemble bytecode with source mappings.", 3)
-planned("analyse", "Run the static analyser over Python or OMEGA-Lang source.", 6)
 planned("database", "Interact with the embedded database engine (shell, recover).", 4)
 planned("vm", "Inspect VM status and memory (status, memory).", 3)
 planned("os", "Run the operating-system simulator.", 5)
 planned("cluster", "Start and inspect the distributed execution engine.", 7)
+planned("analyse", "Run the static analyser over Python or OMEGA-Lang source.", 6)
 planned("optimise", "Run the experimental self-optimisation pipeline.", 8)
 planned("verify", "Check supported correctness properties of a program.", 9)
 planned("benchmark", "Run the OMEGA benchmark suite.", 10)

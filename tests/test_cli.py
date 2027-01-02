@@ -25,14 +25,21 @@ class TestImplementedCommands:
     def test_selfcheck_passes_and_reports_checks(self, capsys) -> None:
         assert main(["selfcheck"]) == 0
         out = capsys.readouterr().out
-        for name in ("version", "diagnostics", "collector", "config", "properties"):
+        for name in (
+            "version",
+            "diagnostics",
+            "collector",
+            "config",
+            "properties",
+            "frontend",
+        ):
             assert name in out
         assert "[ok]" in out and "FAIL" not in out
 
     def test_selfcheck_json_is_parseable(self, capsys) -> None:
         assert main(["selfcheck", "--json"]) == 0
         payload = json.loads(capsys.readouterr().out)
-        assert payload["status"] == "ok" and len(payload["results"]) == 5
+        assert payload["status"] == "ok" and len(payload["results"]) == 6
         assert all(entry["status"] == "ok" for entry in payload["results"])
 
     def test_config_prints_effective_configuration(self, capsys) -> None:
@@ -64,7 +71,6 @@ class TestPlannedCommands:
     @pytest.mark.parametrize(
         "argv",
         [
-            ["compile", "example.om"],
             ["run", "example.om"],
             ["analyse", "example.py"],
             ["database", "shell"],
@@ -82,6 +88,68 @@ class TestPlannedCommands:
         assert main(argv) == 3
         err = capsys.readouterr().err
         assert "not implemented yet" in err and "docs/LEDGER.md" in err
+
+
+class TestCompileCommand:
+    def _write(self, tmp_path, name: str, source: str):
+        path = tmp_path / name
+        path.write_text(source, encoding="utf-8")
+        return path
+
+    def test_valid_source_reports_front_end_summary(self, tmp_path, capsys) -> None:
+        path = self._write(
+            tmp_path,
+            "good.om",
+            "func add(a: int, b: int) -> int {\n"
+            "    return a + b;\n"
+            "}\n"
+            "func main() {\n"
+            "    let t = add(2, 3);\n"
+            "}\n",
+        )
+        assert main(["compile", str(path)]) == 0
+        captured = capsys.readouterr()
+        assert "front end ok" in captured.out
+        assert "2 function(s)" in captured.out
+
+    def test_semantic_errors_render_diagnostics_and_exit_one(
+        self, tmp_path, capsys
+    ) -> None:
+        path = self._write(
+            tmp_path,
+            "bad.om",
+            "func main() {\n"
+            "    let x = 1;\n"
+            "    x = 2;\n"
+            "}\n",
+        )
+        assert main(["compile", str(path)]) == 1
+        captured = capsys.readouterr()
+        assert "OME3003" in captured.err and "cannot assign" in captured.err
+        assert "bad.om:3:5" in captured.err
+
+    def test_syntax_error_exits_one_with_code(self, tmp_path, capsys) -> None:
+        path = self._write(tmp_path, "syn.om", "func main() { let = ; }")
+        assert main(["compile", str(path)]) == 1
+        assert "OME2101" in capsys.readouterr().err
+
+    def test_missing_source_argument_returns_two(self, capsys) -> None:
+        assert main(["compile"]) == 2
+        assert "requires a source file" in capsys.readouterr().err
+
+    def test_missing_file_fails_cleanly(self, capsys) -> None:
+        assert main(["compile", "no-such-file.om"]) == 1
+        assert "no-such-file.om" in capsys.readouterr().err
+
+    def test_warning_only_source_succeeds_and_warns_on_stderr(
+        self, tmp_path, capsys
+    ) -> None:
+        path = self._write(
+            tmp_path, "warn.om", "func main() { let unused = 1; }\n"
+        )
+        assert main(["compile", str(path)]) == 0
+        captured = capsys.readouterr()
+        assert "OME3013" in captured.err and "front end ok" in captured.out
 
 
 class TestArgumentErrors:

@@ -13,6 +13,7 @@ import string
 from omega.config import OmegaConfig
 from omega.core.diagnostics import Diagnostic, Severity, SourceLocation, expand_tabs
 from omega.core.properties import check_property
+from omega.lang import parse
 
 _TEXT_ALPHABET = "ab\t\n c{}()="
 _FLAT_ALPHABET = "ab\tc d=()"
@@ -38,6 +39,29 @@ def _advance_one_by_one(location: SourceLocation, text: str) -> SourceLocation:
     for char in text:
         current = current.advance(char)
     return current
+
+
+def _round_trip_program() -> bool:
+    rng = random.Random(4242)
+    operators = ["+", "-", "*", "%", "<", "==", "and", "or"]
+
+    def expression(depth: int) -> str:
+        if depth == 0 or rng.random() < 0.25:
+            return rng.choice(["1", "2", "40", "true", '"s"'])
+        left, right = expression(depth - 1), expression(depth - 1)
+        return f"({left} {rng.choice(operators)} {right})"
+
+    source = (
+        f"func f(n: int) -> int {{ return {expression(3)}; }}\n"
+        f"func main() {{ let x = f({expression(2)}); x; }}\n"
+    )
+    first = parse(source)
+    second = parse(first.program.render())
+    return (
+        not first.collector.has_errors()
+        and not second.collector.has_errors()
+        and first.program.key() == second.program.key()
+    )
 
 
 PROPERTIES = [
@@ -85,6 +109,11 @@ PROPERTIES = [
         _random_identifier,
         lambda _name: OmegaConfig().to_json()
         == OmegaConfig.from_mapping(json.loads(OmegaConfig().to_json())).to_json(),
+    ),
+    (
+        "frontend.render-round-trip-preserves-structure",
+        _random_identifier,
+        lambda _name: _round_trip_program(),
     ),
 ]
 

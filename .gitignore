@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 omega_data/
 *.egg-info/
+.scratch/
 
 # Editor / IDE
 .si.json
+
+.idea/

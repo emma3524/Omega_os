@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omega"
-version = "0.1.0"
+version = "0.2.0"
 description = "OMEGA: an integrated Python-only computing environment (language, VM, database, OS simulator, ML, crypto, distributed engine, analysis and verification)."
 readme = "README.md"
 requires-python = ">=3.13"

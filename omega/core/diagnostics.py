@@ -155,6 +155,30 @@ def _build_default_registry() -> CodeRegistry:
     registry.register(
         "OME1002", Severity.FATAL, "too many errors emitted; compilation aborted"
     )
+    # OMEGA-Lang lexer (OME2xxx front-end range, lexical half)
+    registry.register("OME2001", Severity.ERROR, "illegal character in source input")
+    registry.register("OME2002", Severity.ERROR, "unterminated string literal")
+    registry.register("OME2003", Severity.ERROR, "invalid escape sequence in string literal")
+    registry.register("OME2004", Severity.ERROR, "malformed numeric literal")
+    # OMEGA-Lang parser (OME2xxx front-end range, syntactic half)
+    registry.register("OME2101", Severity.ERROR, "unexpected token during parsing")
+    registry.register("OME2102", Severity.ERROR, "statement cannot start with this token")
+    registry.register("OME2103", Severity.ERROR, "duplicate parameter name in one signature")
+    # OMEGA-Lang semantic analysis and type checking (OME3xxx range)
+    registry.register("OME3001", Severity.ERROR, "use of an undeclared identifier")
+    registry.register("OME3002", Severity.ERROR, "duplicate declaration in the same scope")
+    registry.register("OME3003", Severity.ERROR, "assignment to an immutable binding")
+    registry.register("OME3004", Severity.ERROR, "type mismatch")
+    registry.register("OME3005", Severity.ERROR, "condition is not of type bool")
+    registry.register("OME3006", Severity.ERROR, "function may finish without returning a value")
+    registry.register("OME3007", Severity.ERROR, "call arity or argument-type mismatch")
+    registry.register("OME3008", Severity.ERROR, "operator applied to operands of wrong type")
+    registry.register("OME3009", Severity.ERROR, "unknown type name in annotation")
+    registry.register("OME3010", Severity.ERROR, "break or continue outside of a loop")
+    registry.register("OME3011", Severity.ERROR, "call to an undeclared function")
+    registry.register("OME3012", Severity.ERROR, "calling a value that is not a function")
+    registry.register("OME3013", Severity.WARNING, "declared binding is never used")
+    registry.register("OME3014", Severity.ERROR, "program lacks a main() entry point")
     return registry
 
 
